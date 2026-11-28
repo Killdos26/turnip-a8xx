@@ -347,3 +347,5 @@ r59 (from the mesa-2026-11 branch)
   budget in the common Vulkan runtime (which replaces this tree's own
   process-wide budget; TU_HEAP_MB now sits on top of it).
 - Played without errors in Cyberpunk 2077; frame rate the same as r58.
+- Also contains everything listed under r57 and r58 above (process-wide
+  memory budget, budget lines in the heartbeat, descriptor pool fix).
