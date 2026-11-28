@@ -1549,7 +1549,7 @@ anv_bo_vma_free(struct anv_device *device, struct anv_bo *bo)
 {
    if (bo->offset != 0 && !(bo->alloc_flags & ANV_BO_ALLOC_FIXED_ADDRESS)) {
       assert(bo->vma_heap != NULL);
-      anv_vma_free(device, bo->vma_heap, bo->offset, bo->size);
+      anv_vma_free(device, bo->vma_heap, bo->offset, bo->actual_size);
    }
    bo->vma_heap = NULL;
 }
@@ -1619,13 +1619,13 @@ anv_bo_vma_alloc_or_close(struct anv_device *device,
     * Only available on ICL+.
     */
    if (anv_device_has_perf_improvement_with_2mb_pages(device) &&
-       (bo->size >= 1 * 1024 * 1024) && !is_small_heap)
+       (bo->actual_size >= 1 * 1024 * 1024) && !is_small_heap)
       align = MAX2(2 * 1024 * 1024, align);
 
    if (alloc_flags & ANV_BO_ALLOC_FIXED_ADDRESS) {
       bo->offset = intel_canonical_address(explicit_address);
    } else {
-      bo->offset = anv_vma_alloc(device, bo->size, align, alloc_flags,
+      bo->offset = anv_vma_alloc(device, bo->actual_size, align, alloc_flags,
                                  explicit_address, &bo->vma_heap);
       if (bo->offset == 0) {
          anv_bo_unmap_close(device, bo);
@@ -1958,14 +1958,6 @@ anv_device_import_bo_from_host_ptr(struct anv_device *device,
                           "same host pointer imported two different ways");
       }
 
-      if ((bo->alloc_flags & ANV_BO_ALLOC_CLIENT_VISIBLE_ADDRESS) !=
-          (alloc_flags & ANV_BO_ALLOC_CLIENT_VISIBLE_ADDRESS)) {
-         simple_mtx_unlock(&cache->mutex);
-         return vk_errorf(device, VK_ERROR_INVALID_EXTERNAL_HANDLE,
-                          "The same BO was imported with and without buffer "
-                          "device address");
-      }
-
       if (client_address && client_address != intel_48b_address(bo->offset)) {
          simple_mtx_unlock(&cache->mutex);
          return vk_errorf(device, VK_ERROR_INVALID_EXTERNAL_HANDLE,
@@ -2052,14 +2044,6 @@ anv_device_import_bo(struct anv_device *device,
    }
 
    if (bo->refcount > 0) {
-      if ((bo->alloc_flags & ANV_BO_ALLOC_CLIENT_VISIBLE_ADDRESS) !=
-          (alloc_flags & ANV_BO_ALLOC_CLIENT_VISIBLE_ADDRESS)) {
-         simple_mtx_unlock(&cache->mutex);
-         return vk_errorf(device, VK_ERROR_INVALID_EXTERNAL_HANDLE,
-                          "The same BO was imported with and without buffer "
-                          "device address");
-      }
-
       if (client_address && client_address != intel_48b_address(bo->offset)) {
          simple_mtx_unlock(&cache->mutex);
          return vk_errorf(device, VK_ERROR_INVALID_EXTERNAL_HANDLE,
@@ -2186,6 +2170,12 @@ anv_device_release_bo(struct anv_device *device,
    if (p_atomic_dec_not_one(&bo->refcount))
       return;
 
+   if (bo->slab_parent) {
+      if (p_atomic_dec_zero(&bo->refcount))
+         anv_slab_bo_free(device, bo);
+      return;
+   }
+
    simple_mtx_lock(&cache->mutex);
 
    /* We are probably the last reference since our attempt to decrement above
@@ -2199,12 +2189,6 @@ anv_device_release_bo(struct anv_device *device,
       return;
    }
    assert(bo->refcount == 0);
-
-   if (bo->slab_parent) {
-      simple_mtx_unlock(&cache->mutex);
-      anv_slab_bo_free(device, bo);
-      return;
-   }
 
    assert(bo_is_xe_userptr ||
           anv_device_lookup_bo(device, bo->gem_handle) == bo);
