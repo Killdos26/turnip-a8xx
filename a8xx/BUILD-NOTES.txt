@@ -324,3 +324,17 @@ r57
   was over budget (about 4.5 GB of GPU memory with VRAM cap 2048 MB).
   Combine with DroidDeck's VRAM cap and/or TU_HEAP_MB to give the game a
   budget it can see itself exceeding.
+
+r58
+- Descriptor sets stay 64-byte aligned after vkResetDescriptorPool.
+  Imported from DroidDeck's Droid-Deck/drivers (GPL-3.0, by l4nr3 with
+  Nikolay Nadorichev and maxjivi05); the same fix is now in Mesa main.
+  After a pool reset, sets were handed out at offsets 32 mod 64 and the
+  top one ran past the pool. Turnip drops the low 6 bits of the set
+  address, so such sets read their descriptors and inline uniforms 32
+  bytes off: wrong or missing textures and UI. DXVK (DX9-11 games) resets
+  descriptor pools all the time, so DX11 games are the most likely to
+  have been hit.
+- TU_HANGLOG heartbeat also prints the VK_EXT_memory_budget queries per
+  device (count, reported usage, budget, heap), to see whether a game
+  reads the budget at all.
