@@ -4,14 +4,15 @@ name: build
 #   linux    aarch64 glibc Linux  -> DroidDeck
 #   android  Android/bionic, AdrenoTools package -> GameHub, GameNative
 # Triggers:
-#  - every push to main / pull request: build and keep the packages as artifacts
+#  - every push to main or a mesa-* rebase branch / pull request: build and
+#    keep the packages as artifacts
 #  - a tag r<N> (pushed, or created by publishing a release from the web UI;
 #    both raise the same tag push event): build and attach both zips to the
 #    release, creating it or filling in empty notes
 #  - manual run from the Actions tab: build with an optional name
 on:
   push:
-    branches: [main]
+    branches: [main, 'mesa-*']
     tags: ['r*']
   pull_request:
   workflow_dispatch:
