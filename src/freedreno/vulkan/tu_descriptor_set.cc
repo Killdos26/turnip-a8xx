@@ -670,7 +670,8 @@ tu_descriptor_set_create(struct tu_device *device,
 
       if (!pool->host_memory_base) {
          uint64_t pool_vma_offset =
-            util_vma_heap_alloc(&pool->bo_heap, set->size, 1);
+            util_vma_heap_alloc(&pool->bo_heap, set->size,
+                                TU_DESCRIPTOR_SET_ALIGNMENT);
          if (!pool_vma_offset) {
             vk_object_free(&device->vk, NULL, set);
             if (pool->bo_heap.free_size >= set->size)
@@ -821,8 +822,7 @@ tu_CreateDescriptorPool(VkDevice _device,
       pool->host_memory_end = reinterpret_cast<uint8_t*>(pool) + size;
    } else {
       if (bo_size) {
-         util_vma_heap_init(&pool->bo_heap, TU_POOL_HEAP_OFFSET,
-                            bo_size + TU_POOL_HEAP_OFFSET);
+         util_vma_heap_init(&pool->bo_heap, TU_POOL_HEAP_OFFSET, bo_size);
          pool->bo_heap.alloc_high = false;
       }
    }
@@ -918,8 +918,8 @@ tu_ResetDescriptorPool(VkDevice _device,
 
    if (!pool->host_memory_base && pool->size) {
       util_vma_heap_finish(&pool->bo_heap);
-      util_vma_heap_init(&pool->bo_heap, TU_POOL_HEAP_OFFSET,
-                         pool->size + TU_POOL_HEAP_OFFSET);
+      util_vma_heap_init(&pool->bo_heap, TU_POOL_HEAP_OFFSET, pool->size);
+      pool->bo_heap.alloc_high = false;
    }
 
    pool->entry_count = 0;
