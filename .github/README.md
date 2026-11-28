@@ -71,6 +71,8 @@ GitHub Actions (`.github/workflows/build.yml`) builds every push; pushing a tag
 ## History and releases
 
 - Base: Mesa `main` snapshot of 2026-10-24 (`27.0.0-devel`), single commit "base".
+  From r59 the patches sit on Mesa `main` `edce88a` (2026-11-25): the
+  `mesa-2026-11` branch replayed them there and was merged into `main`.
 - Every later commit is one step of the investigation; the commit messages explain why.
 - [`a8xx/tags.txt`](https://github.com/Killdos26/turnip-a8xx/blob/main/a8xx/tags.txt) maps `r7`…`r54` to the exact commit each
   historical zip was built from (r2–r6 predate the history). The
@@ -104,7 +106,7 @@ the complete corresponding source is this repository at the release tag.
 |---|---|
 | tu: emit pending flushes where a suspended render pass chain starts | K11MCH1 |
 | tu: reset the A8XX LRZ controls after the end-of-pass LRZ flush | Droid-Deck/drivers |
-| tu: keep descriptor sets aligned after vkResetDescriptorPool (r58) | l4nr3, Nikolay Nadorichev, maxjivi05 |
+| tu: keep descriptor sets aligned after vkResetDescriptorPool (r58 only; upstream Mesa from r59) | l4nr3, Nikolay Nadorichev, maxjivi05 |
 
 일부 커밋은 DroidDeck의 Droid-Deck/drivers 패치 세트(GPL-3.0)에서 가져왔어요. 그 커밋이 들어간 빌드는 전체가 GPL-3.0으로 배포되고, 대응 소스는 릴리스 태그 시점의 이 레포예요.
 
