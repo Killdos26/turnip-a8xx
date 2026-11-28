@@ -338,3 +338,14 @@ r58
 - TU_HANGLOG heartbeat also prints the VK_EXT_memory_budget queries per
   device (count, reported usage, budget, heap), to see whether a game
   reads the budget at all.
+
+mesa-2026-11 branch (test builds, not a release yet)
+- The same patches as r58, replayed on Mesa main edce88a39ed4 (2026-11-25)
+  instead of the 2026-10-24 snapshot. Brings in five weeks of upstream
+  Turnip/A8XX work, e.g. calibrated KGSL GPU timestamps, GPUOBJ_ALLOC for
+  64-bit memory flags, aligned descriptor sets, and a process-wide memory
+  budget in the common Vulkan runtime (which replaces this tree's own
+  process-wide budget; TU_HEAP_MB now sits on top of it).
+- Meant for A/B testing against r58: GPU fault rate, safe-mode share,
+  frame rate and memory. It is merged into main only if it is at least as
+  good.

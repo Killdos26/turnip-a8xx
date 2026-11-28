@@ -28,18 +28,10 @@
  */
 #define MAX_SET_SIZE ((1 << 28) * 4)
 
-/* Descriptor sets have to start on a 64-byte boundary: the low 6 bits of
- * set_iova hold the bindless descriptor size and are masked off when the
- * address is used.
+/* The bindless base address of a descriptor set must be 64-byte aligned.
+ * Otherwise the hardware reads descriptors from the wrong place.
  */
 #define TU_DESCRIPTOR_SET_ALIGNMENT (4 * FDL6_TEX_CONST_DWORDS)
-
-/* The vma heap reserves 0 to mean NULL; we have to offset by some amount to
- * ensure we can allocate the entire BO without hitting zero. The heap aligns
- * heap addresses, not BO offsets, so the offset has to be a multiple of
- * TU_DESCRIPTOR_SET_ALIGNMENT.
- */
-#define TU_POOL_HEAP_OFFSET 64
 
 struct tu_descriptor_set_binding_layout
 {

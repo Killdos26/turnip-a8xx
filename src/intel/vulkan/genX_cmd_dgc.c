@@ -638,21 +638,23 @@ preprocess_rt_sequences(struct anv_cmd_buffer *cmd_buffer,
       anv_cmd_buffer_alloc_temporary_state(
          cmd_buffer, cw_state_size, 8);
 
-   const struct brw_cs_prog_data *cs_prog_data =
-      brw_cs_prog_data_const(device->rt_trampoline->prog_data);
    struct intel_cs_dispatch_info dispatch =
-      brw_cs_get_dispatch_info(device->info, cs_prog_data, NULL);
+      brw_cs_get_dispatch_info(device->info,
+                               &device->rt_trampoline->bin->info, NULL);
+   UNUSED const bool uses_sampler =
+      device->rt_trampoline->bin->info.cs.uses_sampler;
 
    if (GFX_VERx10 >= 350 && device->physical->uses_efficient_64bit) {
 #if GFX_VERx10 >= 350
       uint8_t pixel_async_compute_thread_limit, z_pass_async_compute_thread_limit,
          np_z_async_throttle_settings;
-      const bool slm_or_barrier_enabled = cs_prog_data->base.total_shared != 0 ||
-                                          cs_prog_data->uses_barrier;
+      const bool slm_or_barrier_enabled =
+         device->rt_trampoline->bin->info.total_shared != 0 ||
+         device->rt_trampoline->bin->info.wg.uses_barrier;
 
       intel_compute_engine_async_threads_limit(device->info, dispatch.threads,
                                                slm_or_barrier_enabled,
-                                               cs_prog_data->uses_fence,
+                                               device->rt_trampoline->bin->info.cs.uses_fence,
                                                &pixel_async_compute_thread_limit,
                                                &z_pass_async_compute_thread_limit,
                                                &np_z_async_throttle_settings);
@@ -666,18 +668,20 @@ preprocess_rt_sequences(struct anv_cmd_buffer *cmd_buffer,
             .MessageSIMD                    = dispatch.simd_size / 16,
             .ExecutionMask                  = dispatch.right_mask,
             .EmitInlineParameter            = true,
-            .DispatchWalkOrder              = cs_prog_data->uses_sampler ? MortonWalk : LinearWalk,
-            .ThreadGroupBatchSize           = cs_prog_data->uses_sampler ? TG_BATCH_4 : TG_BATCH_1,
+            .DispatchWalkOrder              = uses_sampler ? MortonWalk : LinearWalk,
+            .ThreadGroupBatchSize           = uses_sampler ? TG_BATCH_4 : TG_BATCH_1,
             .Post_sync_opn0.MOCS            = anv_mocs(device, NULL, 0),
             .Post_sync_opn1.MOCS            = anv_mocs(device, NULL, 0),
             .Post_sync_opn2.MOCS            = anv_mocs(device, NULL, 0),
             .Post_sync_opn3.MOCS            = anv_mocs(device, NULL, 0),
             .InterfaceDescriptor            = (struct GENX(INTERFACE_DESCRIPTOR_DATA_2)) {
                .KernelStartPointer                = anv_shader_get_pointer(device, &device->rt_trampoline->kernel),
-               .RegistersPerThread                = intel_register_blocks(device->info, cs_prog_data->base.grf_used),
+               .RegistersPerThread                = intel_register_blocks(device->info, device->rt_trampoline->bin->info.grf_used),
                .NumberofThreadsinGPGPUThreadGroup = dispatch.threads,
                .ThreadGroupDispatchSize           = intel_compute_threads_group_dispatch_size_walker_2(dispatch.threads),
                .BTDmode                           = true,
+               /* GFX35+: Bspec 73592 (r77799) HSD 14023364992 */
+               .ThreadPreemption                  = false,
                .PSAsyncThreadLimit                = pixel_async_compute_thread_limit,
                .ZPassAsyncComputeThreadLimit      = z_pass_async_compute_thread_limit,
                .NP_ZAsyncThrottlesettings         = np_z_async_throttle_settings,
@@ -696,20 +700,21 @@ preprocess_rt_sequences(struct anv_cmd_buffer *cmd_buffer,
             .EmitInlineParameter            = true,
 #if GFX_VER >= 30
             /* HSD 14016252163 */
-            .DispatchWalkOrder = cs_prog_data->uses_sampler ? MortonWalk : LinearWalk,
-            .ThreadGroupBatchSize = cs_prog_data->uses_sampler ? TG_BATCH_4 : TG_BATCH_1,
+            .DispatchWalkOrder = uses_sampler ? MortonWalk : LinearWalk,
+            .ThreadGroupBatchSize = uses_sampler ? TG_BATCH_4 : TG_BATCH_1,
 #endif
             .PostSync.MOCS                  = anv_mocs(device, NULL, 0),
             .InterfaceDescriptor            = (struct GENX(INTERFACE_DESCRIPTOR_DATA)) {
                .NumberofThreadsinGPGPUThreadGroup = 1,
                .BTDMode                           = true,
-#if INTEL_NEEDS_WA_14017794102 || INTEL_NEEDS_WA_14023061436
+#if INTEL_NEEDS_WA_14017794102 || INTEL_NEEDS_WA_14023061436 || GFX_VER >= 35
+               /* GFX35+: Bspec 73592 (r77799) HSD 14023364992 */
                .ThreadPreemption = false,
 #endif
 #if GFX_VER >= 30
                .RegistersPerThread =
                intel_register_blocks(device->info,
-                                     cs_prog_data->base.grf_used),
+                                     device->rt_trampoline->bin->info.grf_used),
 #endif
             },
          },

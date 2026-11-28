@@ -37,13 +37,7 @@
 #include "common/v3d_device_info.h"
 #include "wsi_common.h"
 #include "util/sparse_array.h"
-#include "util/perf/u_trace.h"
 #include "v3dv_drirc.h"
-#include "util/perf/u_trace.h"
-
-#ifdef HAVE_PERFETTO
-#include "v3dv_utrace_perfetto.h"
-#endif
 
 struct v3dv_event;
 struct v3dv_format;
@@ -96,14 +90,14 @@ struct v3dv_physical_device {
    struct v3d_device_info devinfo;
    struct v3d_perfcntrs *perfcntr;
 
+   bool has_tfu_ccol;
+
 #if USE_V3D_SIMULATOR
    struct v3d_simulator_file *sim_file;
 #endif
 
    const struct v3d_compiler *compiler;
    uint32_t next_program_id;
-
-   alignas(8) uint64_t heap_used;
 
    /* This array holds all our 'struct v3dv_bo' allocations. We use this
     * so we can add a refcount to our BOs and check if a particular BO
@@ -389,18 +383,6 @@ struct v3dv_device {
 
    void *device_address_mem_ctx;
    struct util_dynarray device_address_bo_list; /* Array of struct v3dv_bo * */
-
-   uint32_t job_id_counter;
-
-   struct {
-      struct u_trace_context utrace_ctx;
-#ifdef HAVE_PERFETTO
-      struct v3d_utrace_perfetto utp;
-#endif
-      /* Intended to protect concurrent access to u_trace_context during queue
-       * submission when multiple queues are used */
-      mtx_t process_mutex;
-   } utrace;
 };
 
 struct v3dv_device_memory {
